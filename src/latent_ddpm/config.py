@@ -17,6 +17,7 @@ class DataConfig:
     pin_memory: bool = True
     image_folder_train: str = ""
     image_folder_eval: str = ""
+    val_split: float = 0.1     # fraction of training set held out for validation
 
 
 @dataclass(slots=True)
@@ -58,6 +59,9 @@ class TrainingConfig:
     log_every: int = 50
     save_every: int = 5
     output_dir: str = "./outputs"
+    ema_decay: float = 0.999
+    min_learning_rate: float = 2e-5
+    patience: int = 0           # early stopping: epochs without val improvement (0 = disabled)
 
 
 def ensure_output_dir(path: str) -> Path:

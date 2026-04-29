@@ -180,7 +180,7 @@ class CompactLatentUNet(nn.Module):
             skip_channels = skips.pop()
             self.up_blocks.append(UNetBlock(current + skip_channels, out_channels, config.num_res_blocks, self.time_dim))
             current = out_channels
-            if idx < len(channels) - 1:
+            if idx < len(self.downsamples):
                 self.upsamples.append(Upsample(current))
 
         self.out_norm = nn.GroupNorm(8, current)

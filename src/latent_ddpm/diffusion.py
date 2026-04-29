@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, fields
 
 import torch
 from torch import Tensor
@@ -15,6 +15,13 @@ class DDPMScheduler:
     """Classic DDPM scheduler for training and ancestral sampling."""
 
     config: DiffusionConfig
+    betas: Tensor = field(init=False, repr=False)
+    alphas: Tensor = field(init=False, repr=False)
+    alpha_cumprod: Tensor = field(init=False, repr=False)
+    alpha_cumprod_prev: Tensor = field(init=False, repr=False)
+    sqrt_alpha_cumprod: Tensor = field(init=False, repr=False)
+    sqrt_one_minus_alpha_cumprod: Tensor = field(init=False, repr=False)
+    posterior_variance: Tensor = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         self.betas = torch.linspace(self.config.beta_start, self.config.beta_end, self.config.timesteps)
@@ -28,7 +35,9 @@ class DDPMScheduler:
     def to(self, device: torch.device) -> "DDPMScheduler":
         """Move precomputed scheduler tensors onto a device."""
 
-        for name, value in self.__dict__.items():
+        for tensor_field in fields(self):
+            name = tensor_field.name
+            value = getattr(self, name)
             if isinstance(value, Tensor):
                 setattr(self, name, value.to(device))
         return self
