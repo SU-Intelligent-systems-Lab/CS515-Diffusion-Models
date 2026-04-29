@@ -16,7 +16,6 @@ env/
 
 # Data and model outputs
 data/
-outputs*/
 *.pt
 *.ckpt
 *.safetensors

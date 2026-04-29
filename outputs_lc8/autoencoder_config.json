@@ -1,0 +1,11 @@
+{
+  "in_channels": 3,
+  "base_channels": 64,
+  "channel_multipliers": [
+    1,
+    2,
+    4
+  ],
+  "latent_channels": 8,
+  "dropout": 0.05
+}
