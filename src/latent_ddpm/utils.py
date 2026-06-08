@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import random
 from pathlib import Path
+from typing import Any, Mapping
 
 import torch
 from PIL import Image
@@ -19,22 +20,26 @@ def set_seed(seed: int) -> None:
     torch.cuda.manual_seed_all(seed)
 
 
-def resolve_device(requested: str) -> torch.device:
+def resolve_device(requested: str = "auto") -> torch.device:
     """Resolve the training device with a safe CUDA fallback."""
 
-    if requested == "cuda" and torch.cuda.is_available():
+    if requested not in {"auto", "cpu", "cuda"}:
+        raise ValueError(f"Unsupported device: {requested}")
+    if requested in {"auto", "cuda"} and torch.cuda.is_available():
         return torch.device("cuda")
+    if requested == "cuda":
+        print("CUDA was requested but is unavailable; falling back to CPU")
     return torch.device("cpu")
 
 
-def save_checkpoint(payload: dict, path: Path) -> None:
+def save_checkpoint(payload: Mapping[str, Any], path: Path) -> None:
     """Serialize a PyTorch checkpoint to disk."""
 
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(payload, path)
 
 
-def save_json(payload: dict, path: Path) -> None:
+def save_json(payload: Mapping[str, Any], path: Path) -> None:
     """Write a small JSON metadata file."""
 
     path.parent.mkdir(parents=True, exist_ok=True)

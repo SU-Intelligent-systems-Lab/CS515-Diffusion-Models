@@ -1,159 +1,144 @@
-# Compact Latent DDPM
+# Compact CIFAR-10 Latent Diffusion
 
-A latent diffusion pipeline (DDPM in latent space) targeting CIFAR-10 on a laptop GPU (RTX 4050 or equivalent). A compact convolutional autoencoder first learns a 4×8×8 latent space; a UNet denoiser then learns to reverse a DDPM noise process in that space.
+A small, typed PyTorch implementation of class-conditioned latent diffusion for
+CIFAR-10. The default configuration is the strongest completed experiment from
+this project:
 
-## Features
+- KL-VAE with an `8 x 8 x 8` latent tensor
+- attention at the first latent UNet level and bottleneck
+- cosine diffusion schedule with 1,000 timesteps
+- CIFAR-10 class conditioning and classifier-free guidance
+- mixed precision, gradient accumulation, EMA, DDIM, FID, and Inception Score
 
-- Dataclass-based typed configuration
-- Compact convolutional autoencoder (3 × stride-2 downsample → 4-channel latent)
-- DDPM UNet denoiser with sinusoidal timestep embeddings and residual blocks
-- Linear beta noise schedule (Ho et al. 2020)
-- `argparse` CLI for all stages: download, train, sample
-- Mixed-precision training (fp16) with gradient clipping and cosine LR schedule
-- Evaluation metrics tracked throughout training:
-  - MSE loss curves (autoencoder + diffusion)
-  - PSNR / SSIM (autoencoder reconstruction quality)
-  - FID — Fréchet Inception Distance (Heusel et al. 2017)
-  - Inception Score — IS mean ± std (Salimans et al. 2016)
-  - FLOPs + parameter counts logged at training start
-- EMA (exponential moving average) weights for sampling
-- Resumable diffusion training via `--resume-checkpoint`
-- Periodic sample grids saved during diffusion training
-- All metrics and plots written to `outputs/`
+The code is designed to remain understandable and train on a 6 GB RTX 4050.
+Datasets, checkpoints, outputs, and report artifacts are intentionally excluded
+from Git.
 
-## Requirements
+## Install
 
-- Python ≥ 3.10
-- PyTorch ≥ 2.2 with CUDA
-- See `pyproject.toml` for full dependency list
-
-## Installation
+Python 3.10 or newer is required. Install PyTorch for your CUDA version first,
+then install the project:
 
 ```bash
-pip install -e .
+python -m venv .venv
+.venv\Scripts\activate
+pip install -e .[dev]
 ```
 
-## Usage
+The installed command is `ldm`. From a source checkout, every command also works
+as `python scripts/run.py ...` or `python -m latent_ddpm ...`.
 
-### Step 1 — Download dataset
+## Train
+
+Run the complete recommended pipeline:
 
 ```bash
-python scripts/run.py download-data --dataset cifar10 --root ./data
+ldm train
 ```
 
-### Step 2 — Train the autoencoder
+This downloads CIFAR-10, trains the VAE, computes latent statistics, and trains
+the class-conditioned diffusion model. Files are written to `runs/cifar10/`.
+
+The defaults use physical batch size 64 with gradient accumulation 2. If memory
+is tight:
 
 ```bash
-python scripts/run.py train-autoencoder \
-  --dataset cifar10 \
-  --root ./data \
-  --image-size 32 \
-  --batch-size 128 \
-  --epochs 60 \
-  --lr 2e-4 \
-  --ae-base-channels 64 \
-  --val-split 0.1 \
-  --output-dir ./outputs
+ldm train --batch-size 32 --grad-accum 4
 ```
 
-Saved artefacts:
-- `outputs/best_autoencoder.pt` — best checkpoint by validation MSE
-- `outputs/best_autoencoder_ssim.pt` — best checkpoint by validation SSIM
-- `outputs/autoencoder.pt` — latest periodic checkpoint
-- `outputs/autoencoder_preview_epoch_N.png` — reconstruction grids
-- `outputs/curves/autoencoder_loss.png` — train + val MSE on same axes
-- `outputs/curves/autoencoder_psnr.png` — train + val PSNR over epochs
-- `outputs/curves/autoencoder_ssim.png` — train + val SSIM over epochs
-- `outputs/metrics/autoencoder_metrics.json` — loss, PSNR, SSIM, val, and test history
-
-### Step 3 — Train the diffusion model
+Run stages separately when reusing an existing VAE:
 
 ```bash
-python scripts/run.py train-diffusion \
-  --dataset cifar10 \
-  --root ./data \
-  --image-size 32 \
-  --batch-size 128 \
-  --epochs 200 \
-  --lr 2e-4 \
-  --unet-base-channels 128 \
-  --timesteps 1000 \
-  --ae-base-channels 64 \
-  --val-split 0.1 \
-  --ema-decay 0.999 \
-  --min-lr 2e-5 \
-  --autoencoder-checkpoint ./outputs/best_autoencoder.pt \
-  --output-dir ./outputs
+ldm data
+ldm vae
+ldm diffusion
 ```
 
-To resume an interrupted run, add `--resume-checkpoint ./outputs/diffusion.pt`.
-
-Saved artefacts:
-- `outputs/best_diffusion_val.pt` — best checkpoint by validation noise-pred MSE
-- `outputs/best_diffusion_fid.pt` — best checkpoint by FID during training
-- `outputs/diffusion.pt` — latest periodic checkpoint (raw + EMA weights + optimizer state)
-- `outputs/samples/diffusion_epoch_NNNN.png` — sample grids every 5 epochs
-- `outputs/curves/diffusion_loss.png` — train + val noise-prediction MSE on same axes
-- `outputs/curves/fid_curve.png` — FID over epochs
-- `outputs/curves/inception_score_curve.png` — IS ± std over epochs
-- `outputs/metrics/model_stats.json` — parameter counts and FLOPs
-- `outputs/metrics/diffusion_metrics.json` — loss, val loss, FID, IS, best val epoch
-
-### Step 4 — Sample images
+Useful training overrides are available through:
 
 ```bash
-python scripts/run.py sample \
-  --ae-base-channels 64 \
-  --unet-base-channels 128 \
-  --timesteps 1000 \
-  --num-samples 16 \
-  --autoencoder-checkpoint ./outputs/best_autoencoder.pt \
-  --diffusion-checkpoint ./outputs/best_diffusion_fid.pt \
-  --output ./outputs/samples.png
+ldm train --help
+ldm diffusion --help
 ```
 
-## Output directory layout
+## Sample
 
-```
-outputs/
-├── best_autoencoder.pt              ← best by val MSE
-├── best_autoencoder_ssim.pt         ← best by val SSIM
-├── autoencoder.pt                   ← latest periodic checkpoint
-├── best_diffusion_val.pt            ← best by val noise-pred MSE
-├── best_diffusion_fid.pt            ← best by FID
-├── diffusion.pt                     ← latest periodic checkpoint (resumable)
-├── autoencoder_preview_epoch_N.png
-├── autoencoder_config.json
-├── diffusion_config.json
-├── samples/
-│   └── diffusion_epoch_NNNN.png
-├── curves/
-│   ├── autoencoder_loss.png         ← train + val MSE on same axes
-│   ├── autoencoder_psnr.png         ← train + val PSNR
-│   ├── autoencoder_ssim.png         ← train + val SSIM
-│   ├── diffusion_loss.png           ← train + val noise-pred MSE
-│   ├── fid_curve.png
-│   └── inception_score_curve.png
-└── metrics/
-    ├── model_stats.json             ← parameter counts and FLOPs
-    ├── autoencoder_metrics.json     ← val/test MSE, PSNR, SSIM history
-    └── diffusion_metrics.json       ← val loss, FID, IS, best val epoch
+Sampling reads architecture settings directly from checkpoint metadata:
+
+```bash
+ldm sample
 ```
 
-## Dataset options
+The default command loads checkpoints from `runs/cifar10/`, generates 40
+class-balanced images with DDIM-250 and guidance scale 1.75, and writes
+`runs/cifar10/samples.png`.
 
-| Flag | Dataset |
-|------|---------|
-| `--dataset cifar10` | CIFAR-10 (default, auto-downloaded) |
-| `--dataset fashion_mnist` | FashionMNIST (auto-downloaded) |
-| `--dataset imagefolder` | Custom folder — set `--image-folder-train` and `--image-folder-eval` |
+Use another run directory without repeating model parameters:
 
-## Notes
+```bash
+ldm sample --run-dir runs/experiment-2 --steps 500
+```
 
-- Images are resized to the value of `--image-size` and normalised to \[-1, 1\].
-- For CIFAR-10, `--image-size 32` is recommended since source images are 32×32.
-- The autoencoder downsamples 8× (3 stride-2 convolutions), producing 4×4×4 latents at 32×32 or 4×8×8 at 64×64.
-- FID and IS are evaluated every 20 epochs using 1,024 generated vs. real images. For publication-quality numbers, re-run `sample` with a larger `--num-samples` and compute FID externally against the full test set.
-- Prefer `best_diffusion_fid.pt` over `diffusion.pt` for sampling — it tracks the best EMA checkpoint by FID rather than just the latest epoch.
-- On Windows with Python 3.14, `num_workers=2` (default) works correctly. If DataLoader pickling errors appear, add `--num-workers 0` to any command.
-- For CIFAR-10, `60` autoencoder epochs and `150–250` diffusion epochs are a reasonable starting range.
+## Evaluate
+
+Run the final 5,000-sample evaluation:
+
+```bash
+ldm eval
+```
+
+This saves FID, Inception Score, and a sample grid under
+`runs/cifar10/metrics/`.
+
+## Project Layout
+
+```text
+src/latent_ddpm/
+  cli.py          command-line interface
+  config.py       validated dataclasses and CIFAR-10 preset
+  datasets.py     datasets and transforms
+  diffusion.py    DDPM/DDIM scheduler
+  metrics.py      metrics and training curves
+  models.py       VAE, attention, and latent UNet
+  trainer.py      training, sampling, and evaluation
+  utils.py        device, JSON, checkpoint, and image helpers
+scripts/run.py    source-checkout entry point
+tests/            fast configuration and shape tests
+```
+
+## Development
+
+Run the checks:
+
+```bash
+python scripts/check_repo.py
+python -m compileall src scripts tests
+python -m unittest discover -s tests
+pytest
+ruff check src scripts tests
+```
+
+## GitHub Safety
+
+`.gitignore` excludes all local datasets, `outputs*`, `runs/`, checkpoints,
+metrics, generated reports, LaTeX artifacts, virtual environments, and caches.
+New training results will therefore not be added by `git add .`.
+
+Some generated artifacts were tracked in the repository before the ignore rules
+were added. `.gitignore` cannot retroactively untrack them. To remove them only
+from the Git index while keeping every local file, review `git status`, then run:
+
+```bash
+git rm -r --cached .
+git add .
+git status
+```
+
+The first command does not delete working-tree files; it rebuilds the index.
+Only commit after confirming that `git status` contains source, tests,
+`README.md`, `pyproject.toml`, and `.gitignore`, but no outputs or checkpoints.
+`python scripts/check_repo.py` performs the same tracked-file audit and exits
+with an error until the index is clean.
+
+See `PRUNE_CANDIDATES.md` for optional local cleanup. Nothing in that list is
+deleted automatically.

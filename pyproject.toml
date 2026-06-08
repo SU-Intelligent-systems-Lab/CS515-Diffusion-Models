@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "latent-ddpm"
-version = "0.1.0"
-description = "Compact trainable latent DDPM project for laptop-scale experiments."
+version = "1.0.0"
+description = "Compact class-conditioned latent diffusion for CIFAR-10."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -17,8 +17,28 @@ dependencies = [
   "matplotlib>=3.7.0",
 ]
 
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+]
+
+[project.scripts]
+ldm = "latent_ddpm.cli:main"
+
 [tool.setuptools]
 package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

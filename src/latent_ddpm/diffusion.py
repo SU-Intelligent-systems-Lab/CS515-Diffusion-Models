@@ -1,4 +1,4 @@
-"""DDPM noise schedule and sampling utilities."""
+"""DDPM/DDIM noise schedules and reverse-process utilities."""
 
 from __future__ import annotations
 
@@ -8,6 +8,17 @@ import torch
 from torch import Tensor
 
 from .config import DiffusionConfig
+
+
+def _cosine_betas(timesteps: int, s: float = 0.008) -> Tensor:
+    """Cosine schedule from Nichol and Dhariwal, clipped for stability."""
+
+    steps = timesteps + 1
+    x = torch.linspace(0, timesteps, steps)
+    alpha_cumprod = torch.cos(((x / timesteps) + s) / (1.0 + s) * torch.pi * 0.5) ** 2
+    alpha_cumprod = alpha_cumprod / alpha_cumprod[0]
+    betas = 1.0 - (alpha_cumprod[1:] / alpha_cumprod[:-1])
+    return betas.clamp(min=1e-8, max=0.999)
 
 
 @dataclass(slots=True)
@@ -24,7 +35,12 @@ class DDPMScheduler:
     posterior_variance: Tensor = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
-        self.betas = torch.linspace(self.config.beta_start, self.config.beta_end, self.config.timesteps)
+        if self.config.schedule_type == "linear":
+            self.betas = torch.linspace(self.config.beta_start, self.config.beta_end, self.config.timesteps)
+        elif self.config.schedule_type == "cosine":
+            self.betas = _cosine_betas(self.config.timesteps)
+        else:
+            raise ValueError(f"Unsupported schedule_type: {self.config.schedule_type}")
         self.alphas = 1.0 - self.betas
         self.alpha_cumprod = torch.cumprod(self.alphas, dim=0)
         self.alpha_cumprod_prev = torch.cat([torch.ones(1), self.alpha_cumprod[:-1]], dim=0)
@@ -62,3 +78,36 @@ class DDPMScheduler:
         noise = torch.randn_like(sample)
         variance = torch.sqrt(self.posterior_variance[timestep]) * noise
         return mean + variance
+
+    def ddim_step(
+        self,
+        model_output: Tensor,
+        timestep: int,
+        prev_timestep: int,
+        sample: Tensor,
+        eta: float = 0.0,
+    ) -> Tensor:
+        """Perform one DDIM reverse step.
+
+        eta=0 gives deterministic DDIM sampling; eta>0 injects controlled
+        stochasticity while keeping the same selected timestep grid.
+        """
+
+        alpha_bar = self.alpha_cumprod[timestep]
+        alpha_bar_prev = (
+            self.alpha_cumprod[prev_timestep]
+            if prev_timestep >= 0
+            else torch.ones_like(alpha_bar)
+        )
+        pred_x0 = (sample - torch.sqrt(1.0 - alpha_bar) * model_output) / torch.sqrt(alpha_bar)
+        pred_x0 = pred_x0.clamp(-10.0, 10.0)
+
+        sigma = eta * torch.sqrt(
+            ((1.0 - alpha_bar_prev) / (1.0 - alpha_bar))
+            * (1.0 - alpha_bar / alpha_bar_prev)
+        )
+        direction_scale = torch.sqrt(torch.clamp(1.0 - alpha_bar_prev - sigma**2, min=0.0))
+        prev_sample = torch.sqrt(alpha_bar_prev) * pred_x0 + direction_scale * model_output
+        if eta > 0.0 and prev_timestep >= 0:
+            prev_sample = prev_sample + sigma * torch.randn_like(sample)
+        return prev_sample

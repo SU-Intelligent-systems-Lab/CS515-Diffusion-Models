@@ -1,12 +1,17 @@
-# Python
+# Python caches and build artifacts
 __pycache__/
 *.py[cod]
 *.pyo
 *.pyd
 *.egg-info/
 *.egg
-dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 build/
+dist/
 .eggs/
 
 # Virtual environments
@@ -14,25 +19,42 @@ build/
 venv/
 env/
 
-# Data and model outputs
+# Datasets, runs, checkpoints, and generated metrics
 data/
+outputs*/
+runs/
+checkpoints/
 *.pt
+*.pth
 *.ckpt
 *.safetensors
+latent_stats.json
+experiment_change_log.txt
 
-# Jupyter
+# Generated reports and local research artifacts
+report_assets/
+scripts/generate_report_figures.py
+*.pdf
+*.tex
+*.aux
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.log
+*.out
+*.synctex.gz
+
+# Notebooks and editor files
 .ipynb_checkpoints/
 *.ipynb
-
-# IDE
 .vscode/
 .idea/
 *.swp
 *.swo
 .DS_Store
 
-# Logs
-*.log
-
-# Commands
+# Local tools and platform-specific launchers
+.codex_tools/
 *.bat
+*.cmd
