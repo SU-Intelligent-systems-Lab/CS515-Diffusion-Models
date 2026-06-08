@@ -48,7 +48,7 @@ class DDPMScheduler:
         self.sqrt_one_minus_alpha_cumprod = torch.sqrt(1.0 - self.alpha_cumprod)
         self.posterior_variance = self.betas * (1.0 - self.alpha_cumprod_prev) / (1.0 - self.alpha_cumprod)
 
-    def to(self, device: torch.device) -> "DDPMScheduler":
+    def to(self, device: torch.device) -> DDPMScheduler:
         """Move precomputed scheduler tensors onto a device."""
 
         for tensor_field in fields(self):
@@ -68,7 +68,6 @@ class DDPMScheduler:
     def step(self, model_output: Tensor, timestep: int, sample: Tensor) -> Tensor:
         """Perform one reverse diffusion step."""
 
-        beta = self.betas[timestep]
         alpha = self.alphas[timestep]
         alpha_bar = self.alpha_cumprod[timestep]
         coef = (1.0 - alpha) / torch.sqrt(1.0 - alpha_bar)

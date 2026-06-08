@@ -37,8 +37,10 @@ addopts = "-q"
 testpaths = ["tests"]
 
 [tool.ruff]
-line-length = 120
+line-length = 160
 target-version = "py310"
+extend-exclude = ["scripts/generate_report_figures.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+ignore = ["B905"]

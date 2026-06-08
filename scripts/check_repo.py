@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import argparse
 import subprocess
+from collections.abc import Sequence
 from pathlib import PurePosixPath
-from typing import Sequence
 
 FORBIDDEN_DIRECTORIES = {
     ".codex_tools",

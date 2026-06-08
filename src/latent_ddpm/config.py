@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, is_dataclass
 from pathlib import Path
-from typing import Any, Literal, Mapping
+from typing import Any, Literal
 
 DatasetName = Literal["cifar10", "fashion_mnist", "imagefolder"]
 DeviceName = Literal["auto", "cpu", "cuda"]
@@ -50,7 +51,7 @@ class DataConfig:
             raise ValueError("image_folder_train is required for imagefolder datasets")
 
     @classmethod
-    def from_mapping(cls, values: Mapping[str, Any]) -> "DataConfig":
+    def from_mapping(cls, values: Mapping[str, Any]) -> DataConfig:
         """Build a config from checkpoint or JSON metadata."""
 
         return cls(**dict(values))
@@ -82,7 +83,7 @@ class VAEConfig:
             raise ValueError("loss weights cannot be negative")
 
     @classmethod
-    def from_mapping(cls, values: Mapping[str, Any]) -> "VAEConfig":
+    def from_mapping(cls, values: Mapping[str, Any]) -> VAEConfig:
         """Build a config from checkpoint or JSON metadata."""
 
         payload = dict(values)
@@ -128,7 +129,7 @@ class DiffusionConfig:
             raise ValueError("beta_start and beta_end must satisfy 0 < start < end < 1")
 
     @classmethod
-    def from_mapping(cls, values: Mapping[str, Any]) -> "DiffusionConfig":
+    def from_mapping(cls, values: Mapping[str, Any]) -> DiffusionConfig:
         """Build a config from checkpoint or JSON metadata."""
 
         payload = dict(values)
@@ -192,7 +193,7 @@ class TrainingConfig:
         _positive("grad_clip", self.grad_clip)
 
     @classmethod
-    def from_mapping(cls, values: Mapping[str, Any]) -> "TrainingConfig":
+    def from_mapping(cls, values: Mapping[str, Any]) -> TrainingConfig:
         """Build a config from checkpoint or JSON metadata."""
 
         payload = dict(values)
@@ -212,7 +213,7 @@ class ExperimentConfig:
     diffusion_training: TrainingConfig
 
     @classmethod
-    def cifar10(cls, output_dir: str = "./runs/cifar10") -> "ExperimentConfig":
+    def cifar10(cls, output_dir: str = "./runs/cifar10") -> ExperimentConfig:
         """Return the final report configuration tuned for an RTX 4050."""
 
         return cls(
